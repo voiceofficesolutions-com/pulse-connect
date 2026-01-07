@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:;">
+  <title>Pulse Client</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo">
+        <span class="logo-icon">📞</span>
+        <span class="logo-text">Pulse</span>
+      </div>
+      <div class="status-bar">
+        <span id="registration-status" class="status-indicator offline">
+          <span class="status-dot"></span>
+          <span class="status-text">Offline</span>
+        </span>
+      </div>
+      <div class="header-actions">
+        <button id="settings-btn" class="icon-btn" title="Settings">⚙️</button>
+        <button id="minimize-btn" class="icon-btn window-control" title="Minimize">─</button>
+        <button id="maximize-btn" class="icon-btn window-control" title="Maximize">□</button>
+        <button id="close-btn" class="icon-btn window-control close" title="Close">✕</button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Left Panel: Dialer -->
+      <section class="dialer-panel">
+        <div class="dialer-display">
+          <input type="text" id="phone-number" class="phone-input" placeholder="Enter number..." autocomplete="off">
+          <button id="clear-btn" class="clear-btn" title="Clear">×</button>
+        </div>
+
+        <div class="dialpad">
+          <button class="dial-key" data-key="1">1<span></span></button>
+          <button class="dial-key" data-key="2">2<span>ABC</span></button>
+          <button class="dial-key" data-key="3">3<span>DEF</span></button>
+          <button class="dial-key" data-key="4">4<span>GHI</span></button>
+          <button class="dial-key" data-key="5">5<span>JKL</span></button>
+          <button class="dial-key" data-key="6">6<span>MNO</span></button>
+          <button class="dial-key" data-key="7">7<span>PQRS</span></button>
+          <button class="dial-key" data-key="8">8<span>TUV</span></button>
+          <button class="dial-key" data-key="9">9<span>WXYZ</span></button>
+          <button class="dial-key" data-key="*">*</button>
+          <button class="dial-key" data-key="0">0<span>+</span></button>
+          <button class="dial-key" data-key="#">#</button>
+        </div>
+
+        <div class="call-controls">
+          <button id="call-btn" class="control-btn call-btn">
+            <span class="btn-icon">📞</span>
+            <span class="btn-label">Call</span>
+          </button>
+          <button id="hangup-btn" class="control-btn hangup-btn" disabled>
+            <span class="btn-icon">📴</span>
+            <span class="btn-label">Hang Up</span>
+          </button>
+        </div>
+
+        <div class="audio-controls">
+          <button id="mute-btn" class="audio-btn" title="Mute">
+            <span class="unmuted-icon">🎤</span>
+            <span class="muted-icon" style="display:none">🔇</span>
+          </button>
+        </div>
+
+        <!-- Active Call Display -->
+        <div id="active-call" class="active-call" style="display:none">
+          <div class="call-info">
+            <span class="call-destination" id="call-destination">---</span>
+            <span class="call-status" id="call-status">Connecting...</span>
+            <span class="call-duration" id="call-duration">00:00</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Tabbed Interface -->
+      <section class="terminal-panel">
+        <div class="panel-header">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="call-log">Call Log</button>
+            <button class="tab-btn" data-tab="contacts">Contacts</button>
+            <button class="tab-btn" data-tab="console">Console</button>
+          </div>
+          <div class="panel-actions">
+            <button id="terminal-clear" class="icon-btn" title="Clear">🗑️</button>
+          </div>
+        </div>
+
+        <!-- Call Log Tab -->
+        <div id="call-log-tab" class="tab-content active">
+          <div class="call-log-container">
+            <div id="call-log-empty" class="empty-state">
+              <div class="empty-icon">📞</div>
+              <p>No calls yet</p>
+            </div>
+            <div id="call-log-list" class="call-log-list"></div>
+          </div>
+        </div>
+
+        <!-- Contacts Tab -->
+        <div id="contacts-tab" class="tab-content">
+          <div class="contacts-container">
+            <div id="contacts-empty" class="empty-state">
+              <div class="empty-icon">👥</div>
+              <p>No contacts yet</p>
+              <button id="add-contact-btn" class="control-btn call-btn" style="margin-top: 1rem;">Add Contact</button>
+            </div>
+            <div id="contacts-list" class="contacts-list"></div>
+          </div>
+          <div class="contacts-actions">
+            <button id="add-contact-fab" class="fab-btn" title="Add Contact">+</button>
+          </div>
+        </div>
+
+        <!-- Console Tab -->
+        <div id="console-tab" class="tab-content">
+          <div id="terminal-container" class="terminal-container"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Incoming Call Modal -->
+    <div id="incoming-modal" class="modal" style="display:none">
+      <div class="modal-content incoming-call-modal">
+        <div class="incoming-icon">📲</div>
+        <h2>Incoming Call</h2>
+        <p id="incoming-from" class="incoming-from">Unknown Caller</p>
+        <div class="modal-actions">
+          <button id="answer-btn" class="control-btn call-btn">Answer</button>
+          <button id="reject-btn" class="control-btn hangup-btn">Reject</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal" style="display:none">
+      <div class="modal-content settings-modal">
+        <h2>SIP Configuration</h2>
+        <form id="settings-form">
+          <div class="form-group">
+            <label for="sip-domain">Domain</label>
+            <input type="text" id="sip-domain" placeholder="sip.example.com">
+          </div>
+          <div class="form-group">
+            <label for="sip-server">Server (optional)</label>
+            <input type="text" id="sip-server" placeholder="Same as domain">
+          </div>
+          <div class="form-group">
+            <label for="sip-extension">Extension</label>
+            <input type="text" id="sip-extension" placeholder="1001">
+          </div>
+          <div class="form-group">
+            <label for="sip-password">Password</label>
+            <input type="password" id="sip-password" placeholder="••••••••">
+          </div>
+          <div class="form-group toggle-group">
+            <label for="stun-enabled">Enable STUN (NAT traversal)</label>
+            <input type="checkbox" id="stun-enabled">
+          </div>
+          <div class="form-group toggle-group">
+            <label for="keepalive-enabled">Enable OPTIONS Keep-alive</label>
+            <input type="checkbox" id="keepalive-enabled">
+          </div>
+
+          <h4 class="settings-section-title">Audio Devices</h4>
+          <div class="form-group">
+            <label for="audio-input">Microphone</label>
+            <select id="audio-input">
+              <option value="-1">Default</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="audio-output">Speaker</label>
+            <select id="audio-output">
+              <option value="-1">Default</option>
+            </select>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" id="settings-cancel" class="control-btn">Cancel</button>
+            <button type="submit" class="control-btn call-btn">Save & Register</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Contact Modal -->
+    <div id="contact-modal" class="modal" style="display:none">
+      <div class="modal-content">
+        <h2 id="contact-modal-title">Add Contact</h2>
+        <form id="contact-form">
+          <input type="hidden" id="contact-id">
+          <div class="form-group">
+            <label for="contact-name">Name</label>
+            <input type="text" id="contact-name" placeholder="John Doe" required>
+          </div>
+          <div class="form-group">
+            <label for="contact-extension">Extension</label>
+            <input type="text" id="contact-extension" placeholder="102" required>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="contact-cancel" class="control-btn">Cancel</button>
+            <button type="submit" class="control-btn call-btn">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+
+</html>

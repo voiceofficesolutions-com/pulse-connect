@@ -1,0 +1,57 @@
+{
+    "name": "pulse-client",
+    "version": "1.0.0",
+    "description": "Electron-based VoIP Softphone with Corvus Console",
+    "main": "src/main.js",
+    "scripts": {
+        "install-and-patch": "npm install --ignore-scripts && sed -i '1i #include <string>' node_modules/naudiodon/src/PaContext.h",
+        "start": "electron .",
+        "dev": "electron . --dev --attach",
+        "postinstall": "electron-rebuild",
+        "rebuild": "electron-rebuild -f -w naudiodon",
+        "build": "electron-builder",
+        "build:mac": "electron-builder --mac",
+        "build:win": "electron-builder --win",
+        "build:linux": "electron-builder --linux"
+    },
+    "dependencies": {
+        "pulse-core": "git+ssh://git@github.com:markleethomasI/pulse-core.git",
+        "naudiodon": "^2.3.0",
+        "ssh2": "^1.15.0",
+        "xterm": "^5.3.0",
+        "xterm-addon-fit": "^0.8.0"
+    },
+    "devDependencies": {
+        "electron": "^28.0.0",
+        "electron-builder": "^24.9.0",
+        "@electron/rebuild": "^3.4.0"
+    },
+    "build": {
+        "appId": "com.pulse.client",
+        "productName": "Pulse Client",
+        "asar": true,
+        "asarUnpack": [
+            "node_modules/naudiodon/**",
+            "node_modules/pulse-core/**",
+            "node_modules/@discordjs/opus/**"
+        ],
+        "files": [
+            "src/**/*",
+            "node_modules/**/*"
+        ],
+        "mac": {
+            "category": "public.app-category.utilities"
+        },
+        "linux": {
+            "target": [
+                "AppImage",
+                "deb"
+            ]
+        },
+        "win": {
+            "target": [
+                "nsis"
+            ]
+        }
+    }
+}
