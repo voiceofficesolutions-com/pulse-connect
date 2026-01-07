@@ -26,6 +26,11 @@ const INVOKE_CHANNELS = [
     'CONTACTS:SAVE',
     'CONTACTS:SUBSCRIBE',
     'CONTACTS:UNSUBSCRIBE',
+    'PROFILES:LOAD',
+    'PROFILES:SAVE',
+    'PROFILES:DELETE',
+    'PROFILES:GET_ACTIVE_ID',
+    'PROFILES:SET_ACTIVE',
     'WINDOW:MINIMIZE',
     'WINDOW:MAXIMIZE',
     'WINDOW:CLOSE'
@@ -38,6 +43,8 @@ const LISTEN_CHANNELS = [
     'SIP:UNREGISTERED',
     'SIP:ERROR',
     'SIP:PRESENCE',
+    'CONSOLE:LINK',
+    'PROFILES:REFRESH',
     'AUDIO:MUTE_STATE',
     'terminal-output'
 ];
@@ -151,6 +158,43 @@ contextBridge.exposeInMainWorld('pulse', {
     unsubscribePresence: (uri) => ipcRenderer.invoke('CONTACTS:UNSUBSCRIBE', uri),
 
     // =========================================================================
+    // Extension Profiles
+    // =========================================================================
+
+    /**
+     * Load all extension profiles
+     * @returns {Promise<Array>} Profile entries
+     */
+    loadProfiles: () => ipcRenderer.invoke('PROFILES:LOAD'),
+
+    /**
+     * Save extension profile
+     * @param {object} profile - Profile to save
+     * @returns {Promise<object>} Success result
+     */
+    saveProfile: (profile) => ipcRenderer.invoke('PROFILES:SAVE', profile),
+
+    /**
+     * Delete extension profile
+     * @param {string} profileId - Profile ID to delete
+     * @returns {Promise<object>} Success result
+     */
+    deleteProfile: (profileId) => ipcRenderer.invoke('PROFILES:DELETE', profileId),
+
+    /**
+     * Get active profile ID
+     * @returns {Promise<string|null>} Active profile ID
+     */
+    getActiveProfileId: () => ipcRenderer.invoke('PROFILES:GET_ACTIVE_ID'),
+
+    /**
+     * Set active profile
+     * @param {string} profileId - Profile ID to set as active
+     * @returns {Promise<object>} Success result
+     */
+    setActiveProfile: (profileId) => ipcRenderer.invoke('PROFILES:SET_ACTIVE', profileId),
+
+    // =========================================================================
     // Window Controls
     // =========================================================================
 
@@ -232,6 +276,23 @@ contextBridge.exposeInMainWorld('pulse', {
         const handler = (event, data) => callback(data);
         ipcRenderer.on('SIP:PRESENCE', handler);
         return () => ipcRenderer.removeListener('SIP:PRESENCE', handler);
+    },
+
+    /**
+     * Subscribe to console link events (when link command is used)
+     * @param {function} callback - Handler (event, {domain, extension, password})
+     * @returns {function} Unsubscribe function
+     */
+    onConsoleLink: (callback) => {
+        const handler = (event, data) => callback(data);
+        ipcRenderer.on('CONSOLE:LINK', handler);
+        return () => ipcRenderer.removeListener('CONSOLE:LINK', handler);
+    },
+
+    onProfilesRefresh: (callback) => {
+        const handler = (event, data) => callback(data);
+        ipcRenderer.on('PROFILES:REFRESH', handler);
+        return () => ipcRenderer.removeListener('PROFILES:REFRESH', handler);
     },
 
     /**

@@ -8,6 +8,7 @@
     content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:;">
   <title>Pulse Client</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../../node_modules/xterm/css/xterm.css">
 </head>
 
 <body>
@@ -36,6 +37,15 @@
     <main class="main-content">
       <!-- Left Panel: Dialer -->
       <section class="dialer-panel">
+
+        <!-- Extension Profile Selector -->
+        <div class="profile-selector">
+          <select id="profile-dropdown">
+            <option value="">No Extension Selected</option>
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
         <div class="dialer-display">
           <input type="text" id="phone-number" class="phone-input" placeholder="Enter number..." autocomplete="off">
           <button id="clear-btn" class="clear-btn" title="Clear">×</button>
@@ -187,6 +197,12 @@
             </select>
           </div>
 
+          <h4 class="settings-section-title">Extension Profiles</h4>
+          <div id="profiles-list" class="profiles-list">
+            <!-- Populated dynamically -->
+          </div>
+          <button type="button" id="add-profile-btn" class="control-btn">+ Add Extension</button>
+
           <div class="modal-actions">
             <button type="button" id="settings-cancel" class="control-btn">Cancel</button>
             <button type="submit" class="control-btn call-btn">Save & Register</button>
@@ -216,8 +232,39 @@
         </form>
       </div>
     </div>
+
+    <!-- Profile Modal -->
+    <div id="profile-modal" class="modal" style="display:none">
+      <div class="modal-content">
+        <h3 id="profile-modal-title">Add Extension Profile</h3>
+        <form id="profile-form">
+          <div class="form-group">
+            <label for="profile-name">Profile Name</label>
+            <input type="text" id="profile-name" placeholder="Work Extension" required>
+          </div>
+          <div class="form-group">
+            <label for="profile-domain">Domain</label>
+            <input type="text" id="profile-domain" placeholder="sip.example.com" required>
+          </div>
+          <div class="form-group">
+            <label for="profile-extension">Extension</label>
+            <input type="text" id="profile-extension" placeholder="101" required>
+          </div>
+          <div class="form-group">
+            <label for="profile-password">Password</label>
+            <input type="password" id="profile-password" placeholder="••••••••" required>
+          </div>
+          <div class="modal-actions">
+            <button type="button" id="profile-cancel" class="control-btn">Cancel</button>
+            <button type="submit" class="control-btn call-btn">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 
+  <script src="../../node_modules/xterm/lib/xterm.js"></script>
+  <script src="../../node_modules/xterm-addon-fit/lib/xterm-addon-fit.js"></script>
   <script src="renderer.js"></script>
 </body>
 

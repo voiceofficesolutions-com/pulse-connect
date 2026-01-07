@@ -12,7 +12,7 @@ const path = require('path');
 const { Duplex } = require('stream');
 
 // Extracted modules
-const { CONFIG, saveConfig, loadCallLog, saveCallLog, loadContacts, saveContacts } = require('./config/config');
+const { CONFIG, saveConfig, loadCallLog, saveCallLog, loadContacts, saveContacts, loadProfiles, saveProfiles, getActiveProfileId, setActiveProfileId, encryptValue } = require('./config/config');
 const { activeCallAudio, setupCallAudio, initializeAudioPipeline, toggleMute, getMuted, setMuted } = require('./audio/audioManager');
 const { startRingback, stopRingback } = require('./audio/ringback');
 const { initializeSipStack, getSipStack, getRegistrationStatus, setRegistrationStatus, getActiveCallsMap, destroySipStack } = require('./sip/sipManager');
@@ -98,6 +98,48 @@ async function initializeApp() {
         corvus.on('blast:start', (opts) => handleBlastStart(opts, CONFIG, corvus));
         corvus.on('blast:stop', handleBlastStop);
         corvus.on('audio:mute', toggleMute);
+        corvus.on('console:link', (profileData) => {
+            console.log('[Corvus] Link command - forwarding to GUI:', profileData);
+            sendToRenderer('CONSOLE:LINK', profileData);
+        });
+        corvus.on('config:update', async (newConfig) => {
+            console.log('[Corvus] Updating CONFIG with new credentials');
+            Object.assign(CONFIG.sip, newConfig);
+            await saveConfig(CONFIG);
+
+            // Auto-save as profile
+            const profiles = loadProfiles();
+            const existingIdx = profiles.findIndex(p => p.domain === newConfig.domain && p.extension === newConfig.extension);
+            const profile = {
+                id: existingIdx >= 0 ? profiles[existingIdx].id : Date.now().toString(),
+                name: `${newConfig.extension}@${newConfig.domain}`,
+                domain: newConfig.domain,
+                extension: newConfig.extension,
+                password: encryptValue(newConfig.password),
+                createdAt: Date.now()
+            };
+            if (existingIdx >= 0) profiles[existingIdx] = profile;
+            else profiles.push(profile);
+            saveProfiles(profiles);
+            setActiveProfileId(profile.id);
+            sendToRenderer('PROFILES:REFRESH', { activeId: profile.id });
+            console.log('[Corvus] Profile auto-saved:', profile.name);
+
+            // Re-initialize SIP stack with new credentials
+            console.log('[Corvus] Reinitializing SIP stack with new credentials...');
+            if (sipStack) {
+                try {
+                    await sipStack.destroy();
+                } catch (err) {
+                    console.error('[Corvus] Error destroying old stack:', err);
+                }
+            }
+            sipStack = await initializeSipStack(CONFIG, { sendToRenderer, activeCallAudio });
+
+            // Update Corvus with new stack instance
+            corvus.stack = sipStack;
+            console.log('[Corvus] Stack reinitialized successfully');
+        });
     }
 
     // Initialize audio pipeline
@@ -445,6 +487,55 @@ function setupIpcHandlers() {
             }
         }
         return { success: true }; // Already unsubscribed
+    });
+
+    // ========================================================================
+    // Extension Profiles IPC Handlers
+    // ========================================================================
+
+    ipcMain.handle('PROFILES:LOAD', async () => {
+        return loadProfiles();
+    });
+
+    ipcMain.handle('PROFILES:SAVE', async (event, profile) => {
+        const profiles = loadProfiles();
+        const existingIndex = profiles.findIndex(p => p.id === profile.id);
+
+        // Encrypt password if provided
+        if (profile.password) {
+            profile.password = encryptValue(profile.password);
+        }
+
+        if (existingIndex >= 0) {
+            profiles[existingIndex] = profile;
+        } else {
+            profiles.push(profile);
+        }
+
+        saveProfiles(profiles);
+        return { success: true };
+    });
+
+    ipcMain.handle('PROFILES:DELETE', async (event, profileId) => {
+        const profiles = loadProfiles();
+        const filtered = profiles.filter(p => p.id !== profileId);
+        saveProfiles(filtered);
+
+        // If deleting active profile, clear it
+        if (getActiveProfileId() === profileId) {
+            setActiveProfileId(null);
+        }
+
+        return { success: true };
+    });
+
+    ipcMain.handle('PROFILES:GET_ACTIVE_ID', async () => {
+        return getActiveProfileId();
+    });
+
+    ipcMain.handle('PROFILES:SET_ACTIVE', async (event, profileId) => {
+        setActiveProfileId(profileId);
+        return { success: true };
     });
 
 

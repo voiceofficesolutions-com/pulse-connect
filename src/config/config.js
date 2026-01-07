@@ -226,6 +226,72 @@ function saveContacts(contacts) {
     }
 }
 
+// ============================================================================
+// Extension Profiles Persistence
+// ============================================================================
+
+const PROFILES_PATH = path.join(app.getPath('userData'), 'profiles.json');
+const ACTIVE_PROFILE_PATH = path.join(app.getPath('userData'), 'active-profile.txt');
+
+/**
+ * Load extension profiles from disk
+ * @returns {Array} Profile entries
+ */
+function loadProfiles() {
+    try {
+        if (fs.existsSync(PROFILES_PATH)) {
+            const data = fs.readFileSync(PROFILES_PATH, 'utf8');
+            const parsed = JSON.parse(data);
+            console.log(`[Config] Loaded ${parsed.length} profiles`);
+            return parsed;
+        }
+    } catch (err) {
+        console.warn('[Config] Failed to load profiles:', err.message);
+    }
+    return [];
+}
+
+/**
+ * Save extension profiles to disk
+ * @param {Array} profiles - Profile entries to save
+ */
+function saveProfiles(profiles) {
+    try {
+        fs.writeFileSync(PROFILES_PATH, JSON.stringify(profiles, null, 2));
+        console.log(`[Config] Saved ${profiles.length} profiles`);
+    } catch (err) {
+        console.error('[Config] Failed to save profiles:', err.message);
+    }
+}
+
+/**
+ * Get active profile ID
+ * @returns {string|null} Active profile ID
+ */
+function getActiveProfileId() {
+    try {
+        if (fs.existsSync(ACTIVE_PROFILE_PATH)) {
+            return fs.readFileSync(ACTIVE_PROFILE_PATH, 'utf8').trim();
+        }
+    } catch (err) {
+        console.warn('[Config] Failed to load active profile ID:', err.message);
+    }
+    return null;
+}
+
+/**
+ * Set active profile ID
+ * @param {string} profileId - Profile ID to set as active
+ */
+function setActiveProfileId(profileId) {
+    try {
+        fs.writeFileSync(ACTIVE_PROFILE_PATH, profileId || '');
+        console.log(`[Config] Set active profile: ${profileId}`);
+    } catch (err) {
+        console.error('[Config] Failed to save active profile ID:', err.message);
+    }
+}
+
 module.exports = {
     CONFIG,
     loadConfig,
@@ -234,5 +300,11 @@ module.exports = {
     loadCallLog,
     saveCallLog,
     loadContacts,
-    saveContacts
+    saveContacts,
+    loadProfiles,
+    saveProfiles,
+    getActiveProfileId,
+    setActiveProfileId,
+    encryptValue,
+    decryptValue
 };

@@ -20,7 +20,10 @@ const state = {
     callLog: [],
     currentCallMetadata: null,
     contacts: [],
-    contactPresence: new Map() // uri -> presence state
+    contactPresence: new Map(), // uri -> presence state
+    profiles: [],
+    activeProfileId: null,
+    editingProfileId: null
 };
 
 // ============================================================================
@@ -957,6 +960,23 @@ async function init() {
     // Load contacts from disk
     await loadContacts();
 
+    // Load extension profiles
+    await loadProfiles();
+
+    // Listen for console link events
+    window.pulse.onConsoleLink(handleConsoleLink);
+
+    // Profile dropdown change
+    document.getElementById('profile-dropdown').addEventListener('change', (e) => {
+        if (e.target.value) switchProfile(e.target.value);
+    });
+
+    // Listen for profile refresh from console
+    window.pulse.onProfilesRefresh(async () => {
+        await loadProfiles();
+        console.log('[Profiles] Refreshed from console');
+    });
+
     console.log('Pulse Client initialized');
 }
 
@@ -965,4 +985,63 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
 } else {
     init();
+}
+
+// ============================================================================
+// EXTENSION PROFILES
+// ============================================================================
+
+async function loadProfiles() {
+    const profiles = await window.pulse.loadProfiles();
+    const activeId = await window.pulse.getActiveProfileId();
+    state.profiles = profiles;
+    state.activeProfileId = activeId;
+    renderProfileDropdown();
+}
+
+function renderProfileDropdown() {
+    const dropdown = document.getElementById('profile-dropdown');
+    dropdown.innerHTML = `<option value="">No Extension Selected</option>` +
+        state.profiles.map(p =>
+            `<option value="${p.id}" ${p.id === state.activeProfileId ? 'selected' : ''}>${p.name} (${p.extension})</option>`
+        ).join('');
+}
+
+async function switchProfile(profileId) {
+    const profile = state.profiles.find(p => p.id === profileId);
+    if (!profile) return;
+
+    await window.pulse.setActiveProfile(profileId);
+    state.activeProfileId = profileId;
+
+    await window.pulse.configure({
+        domain: profile.domain,
+        extension: profile.extension,
+        password: profile.password
+    });
+    await window.pulse.register();
+
+    renderProfileDropdown();
+}
+
+async function handleConsoleLink(profileData) {
+    let existing = state.profiles.find(p =>
+        p.domain === profileData.domain && p.extension === profileData.extension
+    );
+
+    if (existing) {
+        await switchProfile(existing.id);
+    } else {
+        const newProfile = {
+            id: Date.now().toString(),
+            name: `Console ${profileData.extension}`,
+            domain: profileData.domain,
+            extension: profileData.extension,
+            password: '',
+            createdAt: Date.now()
+        };
+        await window.pulse.saveProfile(newProfile);
+        await loadProfiles();
+        await switchProfile(newProfile.id);
+    }
 }
