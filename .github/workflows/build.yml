@@ -1,0 +1,155 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Target platform'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - windows
+          - linux
+          - mac
+
+jobs:
+  build-windows:
+    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'windows' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configure Git for SSH deps
+        run: git config --global url."https://github.com/".insteadOf "git+ssh://git@github.com/"
+
+      - name: Install dependencies
+        run: npm install
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+
+      - name: Rebuild native modules for Electron
+        run: npx electron-rebuild -f -w naudiodon
+
+      - name: Build Windows installer
+        run: npm run build:win
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulse-client-windows
+          path: |
+            dist/*.exe
+            dist/*.msi
+          retention-days: 30
+
+  build-linux:
+    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'linux' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libportaudio2
+
+      - name: Configure Git for SSH deps
+        run: git config --global url."https://github.com/".insteadOf "git+ssh://git@github.com/"
+
+      - name: Install dependencies
+        run: npm install
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+
+      - name: Rebuild native modules for Electron
+        run: npx electron-rebuild -f -w naudiodon
+
+      - name: Build Linux packages
+        run: npm run build:linux
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulse-client-linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+          retention-days: 30
+
+  build-mac:
+    if: ${{ github.event_name == 'push' || inputs.platform == 'all' || inputs.platform == 'mac' }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Configure Git for SSH deps
+        run: git config --global url."https://github.com/".insteadOf "git+ssh://git@github.com/"
+
+      - name: Install dependencies
+        run: npm install
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+
+      - name: Rebuild native modules for Electron
+        run: npx electron-rebuild -f -w naudiodon
+
+      - name: Build macOS app
+        run: npm run build:mac
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: pulse-client-mac
+          path: |
+            dist/*.dmg
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-linux, build-mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: |
+            artifacts/pulse-client-windows/*
+            artifacts/pulse-client-linux/*
+            artifacts/pulse-client-mac/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

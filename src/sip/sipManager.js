@@ -31,8 +31,8 @@ async function initializeSipStack(config, dependencies = {}, autoRegister = fals
             server: config.sip.server || config.sip.domain || 'localhost',
             extension: config.sip.extension || 'anonymous',
             password: config.sip.password || '',
-            callTimeoutMs: 60000,
-            hangupDelayMs: 60000,
+            callTimeoutMs: 0,           // 0 = no timeout (disabled)
+            hangupDelayMs: 0,           // 0 = no auto-hangup
             logger: console,
             handleIncomingCalls: true,
             // NAT traversal settings
